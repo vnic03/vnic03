@@ -14,7 +14,7 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"
 AVATAR_TYPES = (".gif", ".png", ".jpg", ".jpeg", ".webp")
-FRAME = 'x="46" y="46" width="362" height="520"'
+FRAME = 'x="24" y="84" width="356" height="316"'
 
 
 def escape(text):
@@ -72,15 +72,7 @@ def find_avatar(override):
 def camera(profile):
     avatar = find_avatar(profile.get("avatar_file"))
     if avatar is None:
-        return f"""<rect {FRAME} fill="#090f0d"/>
-    <rect {FRAME} fill="url(#grid)" opacity=".55"/>
-    <g fill="none" stroke="#3b5e4f">
-      <path d="M66 288H388 M227 66V250 M227 370V546" stroke-dasharray="2 8"/>
-      <path d="M194 269V255H208 M246 255H260V269 M260 307V321H246 M208 321H194V307"/>
-      <circle cx="227" cy="288" r="20" stroke-dasharray="1 3"/>
-      <path d="M216 288H238 M227 277V299" stroke="#8ce0be"/>
-    </g>
-    <text x="227" y="350" font-size="12" text-anchor="middle" fill="#86ac9b">[ NO SIGNAL // PLACE assets/avatar.gif OR .png ]</text>"""
+        return f'<rect {FRAME} fill="#111312"/>'
 
     if avatar.stat().st_size > 2_500_000:
         print(f"Warning: {avatar.name} exceeds 2.5 MB. Base64 adds ~33%, and "
@@ -88,7 +80,7 @@ def camera(profile):
     mime = mimetypes.guess_type(avatar.name)[0]
     data = base64.b64encode(avatar.read_bytes()).decode("ascii")
     monochrome = profile.get("monochrome_avatar", False)
-    effect = ' style="filter: grayscale(1) contrast(1.16)"' if monochrome else ""
+    effect = ' style="filter: grayscale(1) contrast(1.06) brightness(.84)"' if monochrome else ""
     image = f"""<image {FRAME} preserveAspectRatio="xMidYMid slice" clip-path="url(#camera)"{effect}
       href="data:{mime};base64,{data}"/>"""
     if not monochrome:
@@ -96,9 +88,9 @@ def camera(profile):
 
     # A color blend also tints GIFs in WebKit, where SVG filters can freeze playback.
     return f"""<g style="isolation:isolate">
-      <rect {FRAME} fill="#070a09"/>
+      <rect {FRAME} fill="#0b0d0c"/>
       {image}
-      <rect {FRAME} fill="#97b1a3" style="mix-blend-mode:color"/>
+      <rect {FRAME} fill="#96a5a3" style="mix-blend-mode:color"/>
     </g>"""
 
 
@@ -115,102 +107,81 @@ def waveform(now):
     return " ".join(points)
 
 
+# Five-bit rows for the fixed title keep its pixels identical on GitHub
+# even when the viewer has no terminal fonts installed.
+GLYPHS = {
+    "P": (30, 17, 17, 30, 16, 16, 16),
+    "R": (30, 17, 17, 30, 20, 18, 17),
+    "E": (31, 16, 16, 30, 16, 16, 31),
+    "S": (15, 16, 16, 14, 1, 1, 30),
+    "N": (17, 25, 25, 21, 19, 19, 17),
+    "T": (31, 4, 4, 4, 4, 4, 4),
+    "D": (30, 17, 17, 17, 17, 17, 30),
+    "A": (14, 17, 17, 31, 17, 17, 17),
+    "Y": (17, 17, 10, 4, 4, 4, 4),
+    "I": (31, 4, 4, 4, 4, 4, 31),
+    "M": (17, 27, 21, 21, 17, 17, 17),
+    ".": (0, 0, 0, 0, 0, 6, 6),
+}
+
+
+def bitmap_line(line):
+    return "".join(
+        f"M{6 * index + col} {row}h1v1h-1z"
+        for index, char in enumerate(line)
+        for row, bits in enumerate(GLYPHS.get(char, ()))
+        for col in range(5) if bits & (16 >> col)
+    )
+
+
 def terminal(profile, now):
     username = profile["username"]
-    uptime = (now - timestamp(profile["account_created_at"])).days
-    signal, sync_ratio = last_signal(username, now)
+    signal, _ = last_signal(username, now)
     quotes = profile["quotes"]
     message = quotes[now.microsecond % len(quotes)]
 
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="650"
-     viewBox="0 0 1200 650" role="img" aria-labelledby="title description">
-  <title id="title">Terminal // {escape(username.upper())}</title>
-  <desc id="description">Terminal</desc>
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="984" height="536"
+     viewBox="0 0 984 536" role="img" aria-labelledby="title description">
+  <title id="title">{escape(username.upper())} — PRESENT DAY. PRESENT TIME.</title>
+  <desc id="description">Last signal {signal}. &gt; {escape(message)}</desc>
   <defs>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M.5 32V.5H32" fill="none" stroke="#121d18"/>
-    </pattern>
     <pattern id="scanlines" width="4" height="4" patternUnits="userSpaceOnUse">
-      <path d="M0 3.5H4" stroke="#000" opacity=".14"/>
-    </pattern>
-    <pattern id="scope" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M.5 20V.5H20" fill="none" stroke="#182c23"/>
-    </pattern>
-    <pattern id="stripes" width="7" height="10" patternUnits="userSpaceOnUse" patternTransform="skewX(-25)">
-      <rect width="3" height="10" fill="#3b5e4f"/>
+      <rect y="3" width="4" height="1" fill="#000" opacity=".12"/>
     </pattern>
     <clipPath id="camera"><rect {FRAME}/></clipPath>
-    <path id="cross" d="M-9 0H9 M0 -9V9" stroke="#8ce0be" stroke-width="1.5"/>
     <style>
-      text {{ font-family: "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace; }}
-      .glow {{ text-shadow: 0 0 9px #8ce0be44; }}
-      .cursor {{ animation: blink 1.1s steps(1, end) infinite; text-shadow: 0 0 8px #8ce0be; }}
+      text {{
+        font-family: "IBM Plex Mono", "Terminus", "Lucida Console", "DejaVu Sans Mono", monospace;
+        letter-spacing: 1px;
+      }}
+      .cursor {{ animation: blink 1.1s steps(1, end) infinite; }}
       @keyframes blink {{ 50% {{ opacity: 0; }} }}
       @media (prefers-reduced-motion: reduce) {{ .cursor {{ animation: none; }} }}
     </style>
   </defs>
 
-  <rect width="1200" height="650" fill="#070a09"/>
-  <rect width="1200" height="650" fill="url(#grid)"/>
-
-  <!-- Camera -->
-  <g>
-    <rect x="32" y="32" width="390" height="586" fill="#0b1310" stroke="#3b5e4f"/>
-    {camera(profile)}
-    <rect {FRAME} fill="none" stroke="#3b5e4f"/>
-    <use href="#cross" x="46" y="46"/><use href="#cross" x="408" y="46"/>
-    <use href="#cross" x="46" y="566"/><use href="#cross" x="408" y="566"/>
-    <g fill="#9bbdad" font-size="14">
-      <text x="48" y="598">X: 104 // Y: 308</text>
-      <text x="406" y="598" text-anchor="end">WIRED_CAMERA_NODE_03</text>
-    </g>
+  <rect width="984" height="536" fill="#0b0d0c"/>
+  <g fill="none" stroke="#2a302d" stroke-width="1" shape-rendering="crispEdges">
+    <rect x=".5" y=".5" width="983" height="535"/>
+    <path d="M1 56.5H983 M1 428.5H983"/>
+    <rect x="16.5" y="76.5" width="371" height="331"/>
   </g>
 
-  <!-- Console -->
-  <g fill="#d8f3e8">
-    <g stroke="#3b5e4f">
-      <rect x="446" y="32" width="722" height="350" fill="#080e0b"/>
-      <rect x="446" y="32" width="722" height="58" fill="#102119"/>
-    </g>
-    <path d="M471 70L479 52 M479 70L487 52 M487 70L495 52" stroke="#8ce0be" stroke-width="4"/>
-    <text x="510" y="67" font-size="16">SECTION_09 // TERMINAL</text>
-    <circle cx="1020" cy="61" r="4" fill="#8ce0be"/>
-    <text x="1144" y="67" text-anchor="end" font-size="16" fill="#8ce0be">SYS: ONLINE</text>
-
-    <text class="glow" x="478" y="169" font-size="40" font-weight="bold" letter-spacing="1">PRESENT DAY. PRESENT TIME.</text>
-    <path d="M478 195H1136" stroke="#253d32" stroke-dasharray="4 5"/>
-    <g font-size="23">
-      <text x="478" y="239"><tspan fill="#8ce0be">USER:</tspan> {escape(username.upper())}</text>
-      <text x="478" y="280"><tspan fill="#8ce0be">LAST SIGNAL:</tspan> {signal}</text>
-    </g>
-    <text class="glow" x="478" y="346" font-size="25" fill="#8ce0be">&gt; {escape(message)} <tspan class="cursor">█</tspan></text>
+  <g font-size="21" fill="#a3bbb5">
+    <text x="20" y="35">{escape(username)}@wired:~</text>
+    <text x="964" y="35" text-anchor="end" fill="#94aca7">LAST SIGNAL: <tspan fill="#d4dcd8">{signal}</tspan></text>
   </g>
 
-  <!-- System telemetry -->
-  <g stroke="#3b5e4f" fill="#0a120f">
-    <rect x="446" y="402" width="393" height="138"/>
-    <rect x="857" y="402" width="311" height="138"/>
-  </g>
-  <g font-size="20" fill="#8ce0be">
-    <text x="470" y="442">[ WIRED STATUS: <tspan fill="#d8f3e8">{escape(profile["status"])}</tspan> ]</text>
-    <text x="470" y="478">[ SYS UPTIME: <tspan fill="#d8f3e8">{uptime} DAYS</tspan> ]</text>
-    <text x="470" y="514">[ SYNC RATIO: <tspan fill="d8f3e8">{sync_ratio}%</tspan> ]</text>
-  </g>
-  <g transform="translate(1012 471)">
-    <rect x="-144" y="-58" width="288" height="116" fill="url(#scope)"/>
-    <path d="M-144 0H144 M0 -58V58" stroke="#3b5e4f" stroke-dasharray="3 3"/>
-    <polyline points="{waveform(now)}" stroke="#8ce0be" stroke-width="1.6" stroke-linejoin="round" fill="none"/>
-  </g>
+  {camera(profile)}
+  <path transform="translate(420 190) scale(3.45 5)" fill="#d4dcd8" shape-rendering="crispEdges"
+        d="{bitmap_line('PRESENT DAY. PRESENT TIME.')}"/>
+  <text x="418" y="291" font-size="27" fill="#a3bbb5">&gt; {escape(message)}<tspan dx="4" class="cursor" fill="#d4dcd8">█</tspan></text>
 
-  <!-- Bus -->
-  <rect x="446" y="560" width="722" height="58" fill="#0b1310" stroke="#3b5e4f"/>
-  <g fill="#8ce0be" font-size="17" letter-spacing="1">
-    <text x="470" y="595">[ WIRED ]</text>
-    <text x="614" y="595">[ GHOST ]</text>
-    <text x="758" y="595">[ SHELL ]</text>
+  <g transform="translate(492 482) scale(1.6 .8)">
+    <path d="M-295 0H295" stroke="#394844"/>
+    <polyline points="{waveform(now)}" stroke="#91aaa6" stroke-width="1.5" stroke-linejoin="bevel" fill="none"/>
   </g>
-  <rect x="980" y="582" width="164" height="14" fill="url(#stripes)"/>
-  <rect width="1200" height="650" fill="url(#scanlines)" pointer-events="none"/>
+  <rect width="984" height="536" fill="url(#scanlines)" pointer-events="none"/>
 </svg>
 """
 
