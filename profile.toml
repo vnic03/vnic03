@@ -1,0 +1,14 @@
+username = "vnic03"
+account_created_at = "2023-10-23T21:46:30Z"
+status = "RECEPTIVE"
+monochrome_avatar = true
+# gif source: https://giphy.com/gifs/evangelion-cjG98gMyj574A
+avatar_file = "avatar.gif"
+
+quotes = [
+  "Running late . . .",
+]
+
+[links]
+Discord = "https://discord.com/users/689200507960426517"
+LinkedIn = "https://www.linkedin.com/in/nicolas-petzel-8a18722b1/"
